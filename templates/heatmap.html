@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}India Heatmap — {{ crime }}{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:40px;padding-bottom:80px">
+
+  <div class="page-header animate-up">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:20px">
+      <div>
+        <h2>🗺️ India Crime Heatmap</h2>
+        <p>Interactive crime risk map · <span style="color:var(--cyan);font-family:var(--font-mono)">{{ crime }}</span> · {{ year }}</p>
+      </div>
+      <form method="GET" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        <div class="form-group" style="margin:0">
+          <label>Crime Type</label>
+          <div class="select-wrap"><select name="crime">
+            {% for ct in crime_types %}<option value="{{ ct }}" {% if ct==crime %}selected{% endif %}>{{ ct }}</option>{% endfor %}
+          </select></div>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Year</label>
+          <div class="select-wrap"><select name="year" id="yr-sel" style="width:100px"></select></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Refresh Map</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="card animate-up-1" style="margin-bottom:20px;padding:14px 20px">
+    <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;font-family:var(--font-mono);font-size:12px">
+      <span style="color:var(--text3);text-transform:uppercase;letter-spacing:.08em">Risk Scale:</span>
+      <span style="color:#10b981">● Very Low (≤1)</span>
+      <span style="color:#84cc16">● Low (1–5)</span>
+      <span style="color:#f59e0b">● Moderate (5–15)</span>
+      <span style="color:#f97316">● High (15–30)</span>
+      <span style="color:#ff3b3b">● Very High (&gt;30)</span>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 320px;gap:24px;align-items:start">
+    <!-- Map -->
+    <div class="animate-up-2" style="border-radius:var(--radius);overflow:hidden;border:1px solid var(--border)">
+      {{ map_html|safe }}
+    </div>
+
+    <!-- Rankings -->
+    <div class="card animate-up-3">
+      <div class="section-title">City Risk Rankings</div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        {% set ns=namespace(max_rate=city_data[0][1]) %}
+        {% for city, rate in city_data %}
+        {% set pct=(rate/ns.max_rate*100)|round(1) %}
+        {% set col='#10b981' if rate<=1 else '#84cc16' if rate<=5 else '#f59e0b' if rate<=15 else '#f97316' if rate<=30 else '#ff3b3b' %}
+        <div style="display:flex;align-items:center;gap:10px">
+          <div style="width:28px;text-align:right;font-family:var(--font-mono);font-size:12px;color:var(--text3);flex-shrink:0">{{ "%02d"|format(loop.index) }}</div>
+          <div style="flex:1">
+            <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+              <span style="font-size:13px;font-weight:600">{{ city }}</span>
+              <span style="font-family:var(--font-mono);font-size:13px;font-weight:700;color:{{ col }}">{{ "%.2f"|format(rate) }}</span>
+            </div>
+            <div class="bar-wrap">
+              <div class="bar-fill" style="width:{{ pct }}%;background:linear-gradient(90deg,{{ col }},{{ col }}99)"></div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const yr=document.getElementById('yr-sel');
+const cur={{ year }};
+for(let y=2000;y<=2035;y++){const o=document.createElement('option');o.value=o.textContent=y;if(y===cur)o.selected=true;yr.appendChild(o);}
+
+// Style the folium map container
+document.querySelectorAll('.folium-map,.leaflet-container').forEach(el=>{el.style.height='580px';el.style.width='100%'});
+const iframes=document.querySelectorAll('iframe');
+iframes.forEach(f=>{f.style.height='580px';f.style.border='none';f.style.width='100%'});
+</script>
+{% endblock %}

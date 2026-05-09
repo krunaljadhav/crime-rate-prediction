@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Trends & Forecast — {{ city }}{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:40px;padding-bottom:80px">
+
+  <div class="page-header animate-up">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:20px">
+      <div>
+        <h2>📈 Trends & Forecast</h2>
+        <p>Historical data + AI predictions to 2030 · <span style="color:var(--cyan);font-family:var(--font-mono)">{{ city }}</span></p>
+      </div>
+      <form method="GET" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        <div class="form-group" style="margin:0">
+          <label>City</label>
+          <div class="select-wrap"><select name="city">
+            {% for c in cities %}<option value="{{ c }}" {% if c==city %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select></div>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Crime Type</label>
+          <div class="select-wrap"><select name="crime">
+            {% for ct in crime_types %}<option value="{{ ct }}" {% if ct==crime %}selected{% endif %}>{{ ct }}</option>{% endfor %}
+          </select></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Update</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Data note -->
+  <div style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:var(--radius-sm);
+    padding:12px 18px;margin-bottom:16px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text2)">
+    <span style="font-size:16px;flex-shrink:0">⚠️</span>
+    <span><b style="color:var(--amber)">Data Note:</b> This model is trained on NCRB crime data from 2014 to 2021.
+    Predictions beyond 2023 are ML-based forecasts — not verified records.
+    As of 2026, years 2024–2025 shown as forecast have not yet been updated with official NCRB figures.</span>
+  </div>
+
+  <!-- Main trend chart -->
+  <div class="chart-box animate-up-1" style="margin-bottom:28px">
+    <div class="section-title">{{ crime }} in {{ city }} — Historical (2014–2023) + Forecast (2024–2031)</div>
+    <canvas id="mainChart" style="max-height:380px"></canvas>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:28px">
+    <!-- Category bar -->
+    <div class="chart-box animate-up-2">
+      <div class="section-title">Avg Rate by Crime Category</div>
+      <canvas id="avgChart" style="max-height:280px"></canvas>
+    </div>
+
+    <!-- YoY table -->
+    <div class="card animate-up-3">
+      <div class="section-title">Year-Over-Year</div>
+      <div style="overflow-y:auto;max-height:300px">
+        <table class="tbl">
+          <thead><tr><th>Year</th><th>Rate</th><th>Change</th></tr></thead>
+          <tbody id="yoyTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Forecast Table -->
+  <div class="card animate-up">
+    <div class="section-title">ML Forecast — 2024 to 2031  (Note: trained on NCRB data up to 2023)</div>
+    <div style="overflow-x:auto">
+      <table class="tbl">
+        <thead><tr><th>Year</th><th>Predicted Rate</th><th>Predicted Cases</th><th>Risk Level</th></tr></thead>
+        <tbody id="fcTable"></tbody>
+      </table>
+    </div>
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);display:flex;gap:12px;flex-wrap:wrap">
+      <a href="/download-pdf?city={{ city }}&crime={{ crime }}&year=2025" class="btn btn-success btn-sm">📄 PDF Report</a>
+      <a href="/compare?city1={{ city }}&crime={{ crime }}" class="btn btn-outline btn-sm">⚖️ Compare with Another City</a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const histYears={{ hist_years|safe }};
+const histRates={{ hist_rates|safe }};
+const fcYears={{ forecast_years|safe }};
+const fcRates={{ forecast_rates|safe }};
+const avgLabels={{ crime_avg_labels|safe }};
+const avgVals={{ crime_avg_vals|safe }};
+
+// ── Grouped Bar: Historical (bars) + Forecast (line) ──────────────────
+// Historical years as bars, forecast years as line — clean, professional, no ambiguity
+
+// Pad historical with nulls for forecast years so bar stops at 2021
+const histPadded = [...histRates, ...new Array(fcYears.length).fill(null)];
+// Pad forecast with nulls for historical years, overlap at 2021 point
+const fcPadded   = [...new Array(histYears.length - 1).fill(null), histRates[histRates.length-1], ...fcRates];
+const allYrs     = [...histYears, ...fcYears];
+const barColors  = histPadded.map(v => v !== null ? '#3b82f6cc' : 'transparent');
+
+new Chart(document.getElementById('mainChart').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: allYrs,
+    datasets: [
+      {
+        type: 'bar',
+        label: 'Historical (NCRB)',
+        data: histPadded,
+        backgroundColor: '#3b82f6bb',
+        borderColor: '#3b82f6',
+        borderWidth: 1.5,
+        borderRadius: 4,
+        borderSkipped: false,
+        order: 2,
+      },
+      {
+        type: 'line',
+        label: 'ML Forecast (post-2023)',
+        data: fcPadded,
+        borderColor: '#f59e0b',
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        borderDash: [6, 4],
+        tension: 0.3,
+        fill: false,
+        pointRadius: 5,
+        pointBackgroundColor: '#f59e0b',
+        pointBorderColor: '#f59e0b',
+        spanGaps: false,
+        order: 1,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: true, position: 'top' },
+      tooltip: {
+        callbacks: {
+          label: c => ` ${c.dataset.label}: ${c.raw !== null ? c.raw.toFixed(4) : 'N/A'} per lakh`
+        }
+      },
+      annotation: {}
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        grid: { color: 'rgba(255,255,255,.04)' },
+        title: { display: true, text: 'Crime Rate (per lakh)' }
+      },
+      x: { grid: { color: 'rgba(255,255,255,.04)' } }
+    },
+    animation: { duration: 1000, easing: 'easeOutQuart' }
+  }
+});
+
+new Chart(document.getElementById('avgChart').getContext('2d'),{
+  type:'bar',
+  data:{
+    labels:avgLabels.map(l=>l.length>18?l.substring(0,18)+'…':l),
+    datasets:[{label:'Avg Rate',data:avgVals,backgroundColor:avgVals.map(v=>barColor(v)+'bb'),borderColor:avgVals.map(v=>barColor(v)),borderWidth:1.5,borderRadius:6,borderSkipped:false}]
+  },
+  options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},scales:{
+    x:{beginAtZero:true,grid:{color:'rgba(255,255,255,.04)'}},
+    y:{grid:{color:'rgba(255,255,255,.04)'}}
+  }}
+});
+
+const yoyTbody=document.getElementById('yoyTable');
+histRates.forEach((r,i)=>{
+  let chg=`<span style="color:var(--text3)">—</span>`;
+  if(i>0){const d=r-histRates[i-1];chg=`<span style="color:${d>0?'#f97316':'#10b981'};font-family:var(--font-mono)">${d>=0?'+':''}${d.toFixed(3)}</span>`;}
+  yoyTbody.innerHTML+=`<tr>
+    <td style="font-family:var(--font-mono)">${histYears[i]}</td>
+    <td><b style="color:${barColor(r)}">${r.toFixed(4)}</b></td>
+    <td>${chg}</td>
+  </tr>`;
+});
+
+const fcPops  = {{ forecast_pops|safe }};
+
+const fcTbody=document.getElementById('fcTable');
+fcRates.forEach((r,i)=>{
+  const status=r<=1?'Very Low':r<=5?'Low':r<=15?'Moderate':r<=30?'High':'Very High';
+  const bc=statusBadge(status);
+  const cases = Math.ceil(r * fcPops[i]);
+  fcTbody.innerHTML+=`<tr>
+    <td style="font-family:var(--font-mono)">${fcYears[i]}</td>
+    <td><b style="color:${barColor(r)}">${r.toFixed(4)}</b></td>
+    <td style="font-family:var(--font-mono)">${cases.toLocaleString()}</td>
+    <td><span class="badge ${bc}">${status}</span></td>
+  </tr>`;
+});
+</script>
+{% endblock %}

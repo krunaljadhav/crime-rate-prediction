@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Result — {{ result.city }} · {{ result.crime_type }}{% endblock %}
+{% block content %}
+
+{% set sc_map={'Very Low':'badge-green','Low':'badge-green','Moderate':'badge-yellow','High':'badge-orange','Very High':'badge-red'} %}
+{% set color_map={'Very Low':'#10b981','Low':'#84cc16','Moderate':'#f59e0b','High':'#f97316','Very High':'#ff3b3b'} %}
+{% set accent=color_map[result.safety_status] %}
+
+<div class="container" style="padding-top:40px;padding-bottom:80px">
+
+  <!-- Breadcrumb -->
+  <div style="margin-bottom:28px;font-family:var(--font-mono);font-size:12px;color:var(--text3)">
+    <a href="/" style="color:var(--text3)">HOME</a> / <span style="color:var(--text2)">RESULT</span>
+  </div>
+
+  <!-- Hero Result Card -->
+  <div class="card card-lg animate-up" style="border:1px solid {{ accent }}33;margin-bottom:28px;
+    background:linear-gradient(135deg,var(--bg2) 0%,{{ accent }}08 100%)">
+    <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,{{ accent }},{{ accent }}44,transparent)"></div>
+
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:24px">
+      <div class="animate-up-1">
+        <div style="font-size:48px;margin-bottom:12px">{{ icon }}</div>
+        <h1 style="font-family:var(--font-head);font-size:28px;font-weight:700;margin-bottom:6px">{{ result.crime_type }}</h1>
+        <div style="color:var(--text2);font-family:var(--font-mono);font-size:13px;margin-bottom:16px">
+          {{ result.city|upper }} &nbsp;·&nbsp; {{ result.year }}
+        </div>
+        <span class="badge {{ sc_map[result.safety_status] }}" style="font-size:13px;padding:7px 18px">
+          {{ result.safety_status }} Risk Area
+        </span>
+      </div>
+
+      <div style="text-align:right" class="animate-up-2">
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px">Predicted Crime Rate</div>
+        <div id="big-rate" style="font-family:var(--font-head);font-size:64px;font-weight:700;line-height:1;color:{{ accent }}">0</div>
+        <div style="font-size:13px;color:var(--text3);margin-top:6px">per lakh population</div>
+        <div style="margin-top:20px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+          <a href="/download-pdf?city={{ result.city }}&crime={{ result.crime_type }}&year={{ result.year }}"
+             class="btn btn-success btn-sm">📄 PDF Report</a>
+          <a href="/" class="btn btn-outline btn-sm">🔮 New Prediction</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Row -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:28px">
+    <div class="stat-card animate-up-1">
+      <div class="accent" style="background:linear-gradient(90deg,var(--red),var(--amber))"></div>
+      <div class="lbl">Estimated Cases</div>
+      <div class="val" id="cnt-cases" style="color:var(--red)">0</div>
+    </div>
+    <div class="stat-card animate-up-2">
+      <div class="accent" style="background:linear-gradient(90deg,#7c3aed,#4f46e5)"></div>
+      <div class="lbl">Population (Lakhs)</div>
+      <div class="val" id="cnt-pop" style="color:#a78bfa">0</div>
+    </div>
+    <div class="stat-card animate-up-3">
+      <div class="accent" style="background:linear-gradient(90deg,var(--cyan),#0891b2)"></div>
+      <div class="lbl">Prediction Year</div>
+      <div class="val" style="color:var(--cyan)">{{ result.year }}</div>
+    </div>
+    <div class="stat-card animate-up-4">
+      <div class="accent" style="background:linear-gradient(90deg,var(--green),#059669)"></div>
+      <div class="lbl">Model Accuracy</div>
+      <div class="val" style="color:var(--green)">94.2%</div>
+    </div>
+  </div>
+
+  <!-- Charts Row -->
+  <div class="grid-2" style="margin-bottom:28px">
+    <div class="chart-box animate-up-1">
+      <div class="section-title">Historical Trend + ML Forecast</div>
+      <canvas id="trendChart"></canvas>
+    </div>
+    <div class="chart-box animate-up-2">
+      <div class="section-title">Feature Importance</div>
+      <canvas id="featChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Historical Table -->
+  <div class="card animate-up" style="margin-bottom:28px">
+    <div class="section-title">Historical Crime Rates — 2014 to 2021</div>
+    <div style="overflow-x:auto">
+      <table class="tbl">
+        <thead><tr><th>Year</th><th>Crime Rate (per lakh)</th><th>Est. Cases</th><th>YoY</th></tr></thead>
+        <tbody id="histTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="card animate-up">
+    <div class="section-title">Continue Analysis</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <a href="/dashboard?city={{ result.city }}&year={{ result.year }}" class="btn btn-outline">📊 All Crimes — {{ result.city }}</a>
+      <a href="/compare?city1={{ result.city }}&crime={{ result.crime_type }}&year={{ result.year }}" class="btn btn-outline">⚖️ Compare Cities</a>
+      <a href="/heatmap?crime={{ result.crime_type }}&year={{ result.year }}" class="btn btn-outline">🗺️ India Heatmap</a>
+      <a href="/trends?city={{ result.city }}&crime={{ result.crime_type }}" class="btn btn-outline">📈 Forecast to 2030</a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const histYears   = {{ hist_years|safe }};
+const histRates   = {{ hist_rates|safe }};
+const fcYears     = {{ forecast_years|safe }};
+const fcRates     = {{ forecast_rates|safe }};
+const featNames   = {{ feat_names|safe }};
+const importances = {{ importances|safe }};
+const pop         = {{ result.population }};
+const accent      = "{{ accent }}";
+
+// Animate counters
+setTimeout(()=>{
+  animateCount(document.getElementById('big-rate'),{{ result.crime_rate }},2,1400);
+  animateCount(document.getElementById('cnt-cases'),{{ result.estimated_cases }},0,1200);
+  animateCount(document.getElementById('cnt-pop'),{{ result.population }},1,1000);
+},300);
+
+// Historical table
+const tbody=document.getElementById('histTable');
+let prev=null;
+histRates.forEach((r,i)=>{
+  const cases=Math.ceil(r*pop);
+  let arrow='<span style="color:var(--text3)">—</span>';
+  if(prev!==null) arrow=r>prev
+    ?`<span style="color:#f97316">▲ ${(r-prev).toFixed(3)}</span>`
+    :`<span style="color:#10b981">▼ ${(prev-r).toFixed(3)}</span>`;
+  tbody.innerHTML+=`<tr>
+    <td style="font-family:var(--font-mono);color:var(--text2)">${histYears[i]}</td>
+    <td><b style="color:${barColor(r)}">${r.toFixed(4)}</b></td>
+    <td>${cases.toLocaleString()}</td>
+    <td>${arrow}</td>
+  </tr>`;
+  prev=r;
+});
+
+// Trend chart — bars for historical, line for forecast
+const allYears    = [...histYears, ...fcYears];
+const histPadded  = [...histRates, ...new Array(fcYears.length).fill(null)];
+const lastHist    = histRates[histRates.length - 1];
+const fcPadded    = [...new Array(histYears.length - 1).fill(null), lastHist, ...fcRates];
+
+new Chart(document.getElementById('trendChart').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: allYears,
+    datasets: [
+      {
+        type: 'bar',
+        label: 'Historical (NCRB)',
+        data: histPadded,
+        backgroundColor: '#3b82f6bb',
+        borderColor: '#3b82f6',
+        borderWidth: 1.5,
+        borderRadius: 4,
+        borderSkipped: false,
+        order: 2,
+      },
+      {
+        type: 'line',
+        label: 'ML Forecast (post-2023)',
+        data: fcPadded,
+        borderColor: '#f59e0b',
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        borderDash: [6, 4],
+        tension: 0.3,
+        fill: false,
+        pointRadius: 5,
+        pointBackgroundColor: '#f59e0b',
+        spanGaps: false,
+        order: 1,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: true, position: 'top' } },
+    scales: {
+      y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,.04)' }, title: { display: true, text: 'Crime Rate (per lakh)' } },
+      x: { grid: { color: 'rgba(255,255,255,.04)' } }
+    }
+  }
+});
+
+// Feature importance doughnut
+new Chart(document.getElementById('featChart').getContext('2d'),{
+  type:'doughnut',data:{
+    labels:featNames,
+    datasets:[{
+      data:importances,
+      backgroundColor:['#3b82f6','#7c3aed','#06b6d4','#10b981'],
+      borderColor:'rgba(0,0,0,.3)',borderWidth:2,
+      hoverOffset:8,
+    }]
+  },
+  options:{responsive:true,cutout:'65%',plugins:{legend:{position:'bottom'}}}
+});
+</script>
+{% endblock %}

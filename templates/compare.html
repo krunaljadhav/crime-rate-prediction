@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Compare — {{ city1 }} vs {{ city2 }}{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:40px;padding-bottom:80px">
+
+  <div class="page-header animate-up">
+    <h2>⚖️ City Comparison</h2>
+    <p>Side-by-side crime intelligence across cities</p>
+  </div>
+
+  <!-- Filter -->
+  <div class="card animate-up-1" style="margin-bottom:28px">
+    <form method="GET" style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end">
+      {% macro sel(n,lbl,opts,sel) %}
+      <div class="form-group" style="margin:0;flex:1;min-width:140px">
+        <label>{{ lbl }}</label>
+        <div class="select-wrap"><select name="{{ n }}">
+          {% for o in opts %}<option value="{{ o }}" {% if o==sel %}selected{% endif %}>{{ o }}</option>{% endfor %}
+        </select></div>
+      </div>
+      {% endmacro %}
+      {{ sel('city1','// City 1',cities,city1) }}
+      {{ sel('city2','// City 2',cities,city2) }}
+      {{ sel('crime','// Crime Type',crime_types,crime) }}
+      <div class="form-group" style="margin:0;flex:0 0 110px">
+        <label>// Year</label>
+        <div class="select-wrap"><select name="year" id="yr-sel"></select></div>
+      </div>
+      <button type="submit" class="btn btn-primary">Compare →</button>
+    </form>
+  </div>
+
+  <!-- Head-to-head -->
+  {% set sc_map={'Very Low':'badge-green','Low':'badge-green','Moderate':'badge-yellow','High':'badge-orange','Very High':'badge-red'} %}
+  <div class="grid-2" style="margin-bottom:28px">
+    <div class="card card-lg animate-up-1" style="text-align:center;
+      border-top:3px solid {% if r1.crime_rate<=r2.crime_rate %}var(--green){% else %}var(--red){% endif %}">
+      {% if r1.crime_rate<=r2.crime_rate %}
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--green);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px">✓ Safer City</div>
+      {% endif %}
+      <div style="font-family:var(--font-head);font-size:34px;font-weight:700;margin-bottom:8px">{{ city1 }}</div>
+      <div id="rate1" style="font-family:var(--font-head);font-size:56px;font-weight:700;line-height:1;
+        color:{% if r1.crime_rate<=r2.crime_rate %}var(--green){% else %}var(--red){% endif %}">0</div>
+      <div style="color:var(--text3);font-size:13px;margin-top:4px;font-family:var(--font-mono)">per lakh</div>
+      <div style="margin-top:14px"><span class="badge {{ sc_map[r1.safety_status] }}">{{ r1.safety_status }}</span></div>
+      <div style="margin-top:8px;color:var(--text2);font-family:var(--font-mono);font-size:13px">{{ r1.estimated_cases }} estimated cases</div>
+    </div>
+    <div class="card card-lg animate-up-2" style="text-align:center;
+      border-top:3px solid {% if r2.crime_rate<r1.crime_rate %}var(--green){% else %}var(--red){% endif %}">
+      {% if r2.crime_rate<r1.crime_rate %}
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--green);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px">✓ Safer City</div>
+      {% endif %}
+      <div style="font-family:var(--font-head);font-size:34px;font-weight:700;margin-bottom:8px">{{ city2 }}</div>
+      <div id="rate2" style="font-family:var(--font-head);font-size:56px;font-weight:700;line-height:1;
+        color:{% if r2.crime_rate<r1.crime_rate %}var(--green){% else %}var(--red){% endif %}">0</div>
+      <div style="color:var(--text3);font-size:13px;margin-top:4px;font-family:var(--font-mono)">per lakh</div>
+      <div style="margin-top:14px"><span class="badge {{ sc_map[r2.safety_status] }}">{{ r2.safety_status }}</span></div>
+      <div style="margin-top:8px;color:var(--text2);font-family:var(--font-mono);font-size:13px">{{ r2.estimated_cases }} estimated cases</div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="grid-2" style="margin-bottom:28px">
+    <div class="chart-box animate-up-1">
+      <div class="section-title">Historical Trend — {{ crime }}</div>
+      <canvas id="lineChart"></canvas>
+    </div>
+    <div class="chart-box animate-up-2">
+      <div class="section-title">All Crimes Radar — {{ year }}</div>
+      <canvas id="radarChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Comparison Table -->
+  <div class="card animate-up">
+    <div class="section-title">All Crime Types — {{ year }}</div>
+    <div style="overflow-x:auto">
+      <table class="tbl">
+        <thead><tr><th>Crime Type</th><th>{{ city1 }}</th><th>{{ city2 }}</th><th>Safer</th></tr></thead>
+        <tbody id="cmpTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const yr=document.getElementById('yr-sel');
+const cur={{ year }};
+for(let y=2000;y<=2035;y++){const o=document.createElement('option');o.value=o.textContent=y;if(y===cur)o.selected=true;yr.appendChild(o);}
+
+const histYears={{ hist_years|safe }};
+const rates1={{ hist_rates1|safe }};
+const rates2={{ hist_rates2|safe }};
+const allCrimes={{ all_crimes|safe }};
+const allR1={{ all_r1|safe }};
+const allR2={{ all_r2|safe }};
+const c1="{{ city1 }}",c2="{{ city2 }}";
+
+setTimeout(()=>{
+  animateCount(document.getElementById('rate1'),{{ r1.crime_rate }},2,1200);
+  animateCount(document.getElementById('rate2'),{{ r2.crime_rate }},2,1200);
+},300);
+
+new Chart(document.getElementById('lineChart').getContext('2d'),{
+  type:'line',data:{
+    labels:histYears,
+    datasets:[
+      {label:c1,data:rates1,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.1)',tension:.4,pointRadius:5,borderWidth:2.5,pointBackgroundColor:'#3b82f6'},
+      {label:c2,data:rates2,borderColor:'#f97316',backgroundColor:'rgba(249,115,22,.1)',tension:.4,pointRadius:5,borderWidth:2.5,pointBackgroundColor:'#f97316'},
+    ]
+  },
+  options:{responsive:true,plugins:{legend:{position:'top'}},scales:{
+    y:{beginAtZero:true,grid:{color:'rgba(255,255,255,.04)'}},
+    x:{grid:{color:'rgba(255,255,255,.04)'}}
+  }}
+});
+
+new Chart(document.getElementById('radarChart').getContext('2d'),{
+  type:'radar',data:{
+    labels:allCrimes.map(l=>l.length>18?l.substring(0,18)+'…':l),
+    datasets:[
+      {label:c1,data:allR1,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,.12)',pointRadius:4,borderWidth:2},
+      {label:c2,data:allR2,borderColor:'#f97316',backgroundColor:'rgba(249,115,22,.12)',pointRadius:4,borderWidth:2},
+    ]
+  },
+  options:{responsive:true,plugins:{legend:{position:'top'}},scales:{r:{grid:{color:'rgba(255,255,255,.06)'},ticks:{color:'rgba(255,255,255,.3)',backdropColor:'transparent'}}}}
+});
+
+const tbody=document.getElementById('cmpTable');
+allCrimes.forEach((ct,i)=>{
+  const safer=allR1[i]<=allR2[i];
+  tbody.innerHTML+=`<tr>
+    <td><b>${ct}</b></td>
+    <td style="font-family:var(--font-mono);color:${safer?'var(--green)':'var(--text2)'};font-weight:${safer?700:400}">${allR1[i].toFixed(4)}</td>
+    <td style="font-family:var(--font-mono);color:${!safer?'var(--green)':'var(--text2)'};font-weight:${!safer?700:400}">${allR2[i].toFixed(4)}</td>
+    <td style="font-family:var(--font-mono);font-size:13px;color:var(--green)">${safer?c1:c2} ✓</td>
+  </tr>`;
+});
+</script>
+{% endblock %}

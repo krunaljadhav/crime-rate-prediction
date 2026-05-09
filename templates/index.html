@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}CrimeScope India — AI Crime Prediction{% endblock %}
+{% block content %}
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-scan"></div>
+  <div class="container">
+    <div class="hero-eyebrow animate-fade">
+      <span class="blink"></span>
+      NCRB Intelligence System
+    </div>
+    <h1 class="animate-up">India <em>Crime Rate</em><br>Prediction Engine</h1>
+    <p class="animate-up-1">AI-powered predictions for 19 metropolitan cities using 8 years of verified law enforcement data</p>
+    <div class="hero-stats animate-up-2">
+      <div class="hero-stat">
+        <div class="num red" id="cnt-cities">0</div>
+        <div class="lbl">Cities</div>
+      </div>
+      <div class="hero-stat">
+        <div class="num cyan" id="cnt-crimes">0</div>
+        <div class="lbl">Crime Types</div>
+      </div>
+      <div class="hero-stat">
+        <div class="num amber" id="cnt-acc">0</div>
+        <div class="lbl">Accuracy %</div>
+      </div>
+      <div class="hero-stat">
+        <div class="num green" id="cnt-years">0</div>
+        <div class="lbl">Years Data</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="container" style="margin-top:56px;margin-bottom:80px">
+  <div style="display:grid;grid-template-columns:1.1fr 0.9fr;gap:32px;align-items:start">
+
+    <!-- PREDICTION FORM -->
+    <div class="card card-lg card-glow-red animate-up" style="border-top:2px solid var(--red)">
+      <div class="section-title" style="margin-bottom:24px">Make a Prediction</div>
+
+      <form method="POST" action="/predict" id="predict-form">
+        <div class="form-group">
+          <label>// Select City</label>
+          <div class="select-wrap">
+            <select name="city">
+              {% for city in cities %}
+              <option value="{{ city }}" {% if city=='Mumbai' %}selected{% endif %}>{{ city }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>// Crime Category</label>
+          <div class="select-wrap">
+            <select name="crime">
+              {% for ct in crime_types %}
+              <option value="{{ ct }}">{{ ct }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>// Target Year</label>
+          <div class="select-wrap">
+            <select name="year" id="year-select"></select>
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-full" style="margin-top:8px;font-size:17px;padding:14px">
+          <span id="btn-text">⚡ Analyse Crime Rate</span>
+        </button>
+      </form>
+
+      <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px">
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px">Quick Access</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a href="/dashboard" class="btn btn-outline btn-sm">📊 Dashboard</a>
+          <a href="/compare" class="btn btn-outline btn-sm">⚖️ Compare</a>
+          <a href="/heatmap" class="btn btn-outline btn-sm">🗺️ Heatmap</a>
+          <a href="/trends" class="btn btn-outline btn-sm">📈 Trends</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- INFO PANEL -->
+    <div style="display:flex;flex-direction:column;gap:20px">
+      <div class="card card-glow-cyan animate-up-1" style="border-top:2px solid var(--cyan)">
+        <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">
+          <div style="font-size:32px">🧠</div>
+          <div>
+            <div style="font-family:var(--font-head);font-size:17px;font-weight:700">Random Forest Model</div>
+            <div style="color:var(--text2);font-size:13px;margin-top:2px">200 decision trees • Scikit-learn</div>
+          </div>
+        </div>
+        <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:14px;font-family:var(--font-mono);font-size:12px;color:var(--text2);line-height:1.8">
+          <span style="color:var(--cyan)">model</span>.predict([<br>
+          &nbsp;&nbsp;<span style="color:var(--amber)">year</span>, <span style="color:var(--amber)">city_code</span>,<br>
+          &nbsp;&nbsp;<span style="color:var(--amber)">population</span>, <span style="color:var(--amber)">crime_type</span><br>
+          ]) → <span style="color:var(--green)">crime_rate</span>
+        </div>
+      </div>
+
+      <div class="card animate-up-2">
+        <div class="section-title">Risk Thresholds</div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          {% for label, badge, range in [
+            ('Very Low','badge-green','Rate ≤ 1'),
+            ('Low','badge-green','Rate ≤ 5'),
+            ('Moderate','badge-yellow','Rate ≤ 15'),
+            ('High','badge-orange','Rate ≤ 30'),
+            ('Very High','badge-red','Rate > 30')
+          ] %}
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <span class="badge {{ badge }}">{{ label }}</span>
+            <span style="font-family:var(--font-mono);font-size:12px;color:var(--text3)">{{ range }} per lakh</span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="card animate-up-3">
+        <div class="section-title">REST API</div>
+        <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:14px;font-family:var(--font-mono);font-size:11px;color:var(--text2);line-height:1.9;overflow-x:auto">
+          <div><span style="color:var(--green)">GET</span> /api/predict?city=Mumbai</div>
+          <div style="padding-left:16px">&city=Murder&year=2025</div>
+          <div style="margin-top:6px"><span style="color:var(--green)">GET</span> /api/dashboard?city=Delhi</div>
+          <div style="margin-top:6px"><span style="color:var(--green)">GET</span> /api/cities</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HOW IT WORKS -->
+  <div style="margin-top:64px">
+    <div style="text-align:center;margin-bottom:40px">
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.12em;margin-bottom:10px">System Architecture</div>
+      <div style="font-family:var(--font-head);font-size:30px;font-weight:700">How CrimeScope Works</div>
+    </div>
+    <div class="grid-3">
+      {% for icon, title, desc in [
+        ('📥','Data Ingestion','NCRB official records for 19 cities across 8 years (2014–2021) loaded and preprocessed'),
+        ('⚙️','ML Processing','Random Forest with 200 trees predicts crime rate per lakh population'),
+        ('📊','Intelligence Output','Rate, estimated cases, risk level, PDF report and interactive visualisations')
+      ] %}
+      <div class="card animate-up-{{ loop.index }}" style="text-align:center;padding:32px">
+        <div style="font-size:40px;margin-bottom:14px">{{ icon }}</div>
+        <div style="font-family:var(--font-head);font-size:18px;font-weight:700;margin-bottom:8px">{{ title }}</div>
+        <div style="color:var(--text2);font-size:13px;line-height:1.65">{{ desc }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+{% block scripts %}
+<script>
+// Year dropdown
+const yr=document.getElementById('year-select');
+const cur=new Date().getFullYear();
+for(let y=2000;y<=2035;y++){
+  const o=document.createElement('option');
+  o.value=o.textContent=y;
+  if(y===cur)o.selected=true;
+  yr.appendChild(o);
+}
+
+// Counter animations
+setTimeout(()=>{
+  animateCount(document.getElementById('cnt-cities'),19,0,1000);
+  animateCount(document.getElementById('cnt-crimes'),10,0,1000);
+  animateCount(document.getElementById('cnt-acc'),94.2,1,1200);
+  animateCount(document.getElementById('cnt-years'),8,0,900);
+},600);
+
+// Form loading state
+document.getElementById('predict-form').addEventListener('submit',function(){
+  const btn=document.getElementById('btn-text');
+  btn.textContent='⏳ Analysing...';
+});
+</script>
+{% endblock %}

@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — {{ city }}{% endblock %}
+{% block content %}
+<div class="container" style="padding-top:40px;padding-bottom:80px">
+
+  <div class="page-header animate-up">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:20px">
+      <div>
+        <h2>📊 Crime Dashboard</h2>
+        <p>All 10 crime categories · <span style="color:var(--cyan);font-family:var(--font-mono)">{{ city }}</span> · {{ year }}</p>
+      </div>
+      <form method="GET" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap">
+        <div class="form-group" style="margin:0">
+          <label>City</label>
+          <div class="select-wrap"><select name="city" style="width:160px">
+            {% for c in cities %}<option value="{{ c }}" {% if c==city %}selected{% endif %}>{{ c }}</option>{% endfor %}
+          </select></div>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Year</label>
+          <div class="select-wrap"><select name="year" id="yr-sel" style="width:100px"></select></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Update</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bar Chart -->
+  <div class="chart-box animate-up-1" style="margin-bottom:28px">
+    <div class="section-title">Crime Rate Comparison (per lakh population)</div>
+    <canvas id="barChart" style="max-height:300px"></canvas>
+  </div>
+
+  <!-- Crime Cards -->
+  {% set max_rate=results|map(attribute='crime_rate')|max %}
+  {% set sc_map={'Very Low':'badge-green','Low':'badge-green','Moderate':'badge-yellow','High':'badge-orange','Very High':'badge-red'} %}
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;margin-bottom:28px">
+    {% for r in results %}
+    {% set pct=(r.crime_rate/max_rate*100)|round(1) %}
+    {% set col='#ff3b3b' if r.crime_rate>30 else '#f97316' if r.crime_rate>15 else '#f59e0b' if r.crime_rate>5 else '#84cc16' if r.crime_rate>1 else '#10b981' %}
+    <div class="card animate-up-{{ (loop.index % 4)+1 }}" style="padding:18px;border-left:3px solid {{ col }}33;
+      transition:border-color .3s" onmouseover="this.style.borderColor='{{ col }}'" onmouseout="this.style.borderColor='{{ col }}33'">
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="font-size:26px;flex-shrink:0">{{ r.icon }}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;font-size:14px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ r.crime_type }}</div>
+          <div class="bar-wrap" style="margin-bottom:7px">
+            <div class="bar-fill" style="width:{{ pct }}%;background:{{ col }}"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-family:var(--font-mono);font-size:12px;color:var(--text3)">{{ r.estimated_cases }} cases</span>
+            <span class="badge {{ sc_map[r.safety_status] }}" style="font-size:11px">{{ "%.2f"|format(r.crime_rate) }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Table -->
+  <div class="card animate-up">
+    <div class="section-title">Full Breakdown — {{ city }} · {{ year }}</div>
+    <div style="overflow-x:auto">
+      <table class="tbl">
+        <thead><tr><th>Rank</th><th>Crime Type</th><th>Crime Rate</th><th>Cases</th><th>Risk Level</th><th>Explore</th></tr></thead>
+        <tbody>
+        {% for r in results %}
+        <tr>
+          <td style="font-family:var(--font-mono);color:var(--text3);font-size:13px">{{ "%02d"|format(loop.index) }}</td>
+          <td><span style="margin-right:8px">{{ r.icon }}</span><b>{{ r.crime_type }}</b></td>
+          <td><span style="font-family:var(--font-mono);color:
+            {% if r.crime_rate>30 %}#ff3b3b{% elif r.crime_rate>15 %}#f97316{% elif r.crime_rate>5 %}#f59e0b{% else %}#10b981{% endif %}
+          ">{{ "%.4f"|format(r.crime_rate) }}</span></td>
+          <td style="font-family:var(--font-mono)">{{ r.estimated_cases }}</td>
+          <td><span class="badge {{ sc_map[r.safety_status] }}">{{ r.safety_status }}</span></td>
+          <td><a href="/trends?city={{ city }}&crime={{ r.crime_type }}" style="font-family:var(--font-mono);font-size:12px;color:var(--cyan)">Trends →</a></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const yr=document.getElementById('yr-sel');
+const cur={{ year }};
+for(let y=2000;y<=2035;y++){const o=document.createElement('option');o.value=o.textContent=y;if(y===cur)o.selected=true;yr.appendChild(o);}
+
+const labels={{ chart_labels|safe }};
+const rates={{ chart_rates|safe }};
+const colors=rates.map(r=>barColor(r));
+
+new Chart(document.getElementById('barChart').getContext('2d'),{
+  type:'bar',
+  data:{
+    labels:labels.map(l=>l.length>22?l.substring(0,22)+'…':l),
+    datasets:[{
+      label:'Crime Rate (per lakh)',data:rates,
+      backgroundColor:colors.map(c=>c+'cc'),
+      borderColor:colors,borderWidth:1.5,
+      borderRadius:6,borderSkipped:false
+    }]
+  },
+  options:{
+    responsive:true,indexAxis:'y',
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+c.raw.toFixed(4)+' per lakh'}}},
+    scales:{
+      x:{beginAtZero:true,grid:{color:'rgba(255,255,255,.04)'},title:{display:true,text:'Crime Rate (per lakh)'}},
+      y:{grid:{color:'rgba(255,255,255,.04)'}}
+    },
+    animation:{duration:1000,easing:'easeOutQuart'}
+  }
+});
+</script>
+{% endblock %}
