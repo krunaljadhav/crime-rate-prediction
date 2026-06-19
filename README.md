@@ -2,6 +2,7 @@
 
 An AI-powered crime rate prediction web application for **19 Indian metropolitan cities** across **10 crime categories**, built with Flask and a Random Forest ML model trained on NCRB data (2014–2021).
 
+
 ---
 
 ## 🚀 Features
